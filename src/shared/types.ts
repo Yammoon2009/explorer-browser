@@ -169,6 +169,8 @@ export interface PinStatus {
   enabled: boolean
   /** true until the user has either set a PIN or skipped the first-run setup */
   needsSetup: boolean
+  /** a recovery code exists for the current PIN */
+  hasRecovery: boolean
 }
 
 export interface AdblockStatus {

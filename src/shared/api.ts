@@ -76,9 +76,13 @@ export interface InvokeApi {
 
   // PIN
   'pin:status': () => Promise<PinStatus>
-  'pin:set': (newPin: string, currentPin?: string) => Promise<{ ok: boolean; error?: string }>
+  'pin:set': (newPin: string, currentPin?: string) => Promise<{ ok: boolean; error?: string; recoveryCode?: string }>
   'pin:disable': (currentPin: string) => Promise<{ ok: boolean; error?: string }>
   'pin:verify': (pin: string) => Promise<{ ok: boolean; locked?: number; error?: string }>
+  'pin:recover': (code: string, newPin: string) => Promise<{ ok: boolean; error?: string; locked?: number; recoveryCode?: string }>
+  'pin:newRecovery': (currentPin: string) => Promise<{ ok: boolean; error?: string; recoveryCode?: string }>
+  /** lock screen: proceed to the browser after a PIN was created/recovered and its recovery code was shown */
+  'pin:continue': () => Promise<void>
   'pin:skipSetup': () => Promise<void>
   'pin:quit': () => Promise<void>
 }

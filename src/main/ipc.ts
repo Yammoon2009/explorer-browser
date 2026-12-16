@@ -2,7 +2,7 @@ import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'elect
 import type { InvokeApi } from '../shared/api'
 import { adblock } from './adblock'
 import { broadcast, getSettings, updateSettings } from './data'
-import { disablePin, pinStatus, setPin, skipPinSetup, verifyPin } from './pin'
+import { disablePin, pinStatus, recoverPin, regenerateRecovery, setPin, skipPinSetup, verifyPin } from './pin'
 import { createProfile, deleteProfile, listProfiles, updateProfile } from './profiles'
 import { controllerForWebContents, controllers, openBrowserWindow, type BrowserWindowController } from './window'
 import { isInternalUrl } from './urls'
@@ -13,6 +13,8 @@ interface Hooks {
   onUnlock: () => void
 }
 let hooks: Hooks
+/** set once the lock screen has produced a new PIN/recovery code; 'pin:continue' then lets the user in */
+let pendingUnlock = false
 
 type Caller =
   | { kind: 'lock' }
@@ -96,6 +98,9 @@ export function registerIpc(h: Hooks): void {
     'pin:set': 'window+lock',
     'pin:disable': 'window',
     'pin:verify': 'lock',
+    'pin:recover': 'lock',
+    'pin:newRecovery': 'window',
+    'pin:continue': 'lock',
     'pin:skipSetup': 'lock',
     'pin:quit': 'lock'
   }
@@ -180,7 +185,8 @@ export function registerIpc(h: Hooks): void {
       // from the lock screen a PIN may only be created during first-run setup
       if (c.kind === 'lock' && !pinStatus().needsSetup) throw new Error('Not allowed')
       const r = setPin(String(newPin), currentPin)
-      if (r.ok && c.kind === 'lock') hooks.onUnlock()
+      // on the lock screen the recovery code must be shown before we let the user in
+      if (r.ok && c.kind === 'lock') pendingUnlock = true
       return r
     },
     'pin:disable': (_c, current) => disablePin(String(current)),
@@ -188,6 +194,17 @@ export function registerIpc(h: Hooks): void {
       const r = verifyPin(String(pin))
       if (r.ok) hooks.onUnlock()
       return r
+    },
+    'pin:recover': (_c, code, newPin) => {
+      const r = recoverPin(String(code), String(newPin))
+      if (r.ok) pendingUnlock = true
+      return r
+    },
+    'pin:newRecovery': (_c, pin) => regenerateRecovery(String(pin)),
+    'pin:continue': () => {
+      if (!pendingUnlock) throw new Error('Not allowed')
+      pendingUnlock = false
+      hooks.onUnlock()
     },
     'pin:skipSetup': () => {
       if (!pinStatus().needsSetup) throw new Error('Not allowed')

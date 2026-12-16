@@ -24,7 +24,7 @@ function showLockWindow(): void {
   const c = themeColors()
   lockWindow = new BrowserWindow({
     width: 400,
-    height: 560,
+    height: 640,
     resizable: false,
     maximizable: false,
     minimizable: true,

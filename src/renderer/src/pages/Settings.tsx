@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { DEFAULT_SETTINGS, FILTER_LISTS, SEARCH_ENGINES, type AdblockStatus, type PinStatus, type Profile, type Settings as SettingsT } from '@shared/types'
 import { Icon, type IconName } from '../components/Icons'
 import { ColorPicker, Modal, SWATCHES, Switch } from '../components/Modal'
+import { RecoveryCodeView } from '../components/Recovery'
 import { api, useData, useToast } from '../hooks'
 
 const SECTIONS: { id: string; label: string; icon: IconName }[] = [
@@ -328,17 +329,19 @@ function Profiles({ toast }: { toast: (m: string) => void }): ReactElement {
   )
 }
 
-type PinDialog = null | 'set' | 'change' | 'disable'
+type PinDialog = null | 'set' | 'change' | 'disable' | 'newcode'
 
 function Security({ toast }: { toast: (m: string) => void }): ReactElement {
-  const status = useData<PinStatus>(['settings'], () => api.invoke('pin:status'), { enabled: false, needsSetup: false })
+  const [status, setStatus] = useState<PinStatus>({ enabled: false, needsSetup: false, hasRecovery: false })
   const [dialog, setDialog] = useState<PinDialog>(null)
   const [cur, setCur] = useState('')
   const [next, setNext] = useState('')
   const [again, setAgain] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [enabled, setEnabled] = useState(status.enabled)
-  useEffect(() => setEnabled(status.enabled), [status.enabled])
+  const [shown, setShown] = useState<string | null>(null)
+
+  const refresh = (): void => void api.invoke('pin:status').then(setStatus)
+  useEffect(refresh, [])
 
   const close = (): void => {
     setDialog(null)
@@ -352,26 +355,39 @@ function Security({ toast }: { toast: (m: string) => void }): ReactElement {
     if (dialog === 'disable') {
       const r = await api.invoke('pin:disable', cur)
       if (!r.ok) return setError(r.error ?? 'Incorrect PIN')
-      setEnabled(false)
       toast('PIN lock turned off')
+      refresh()
       return close()
+    }
+    if (dialog === 'newcode') {
+      const r = await api.invoke('pin:newRecovery', cur)
+      if (!r.ok) return setError(r.error ?? 'Incorrect PIN')
+      close()
+      refresh()
+      return setShown(r.recoveryCode ?? null)
     }
     if (!/^\d{4,8}$/.test(next)) return setError('The PIN must be 4 to 8 digits')
     if (next !== again) return setError('The PINs do not match')
     const r = await api.invoke('pin:set', next, dialog === 'change' ? cur : undefined)
     if (!r.ok) return setError(r.error ?? 'Could not set PIN')
-    setEnabled(true)
     toast(dialog === 'change' ? 'PIN changed' : 'PIN lock turned on')
+    const wasChange = dialog === 'change'
     close()
+    refresh()
+    if (!wasChange && r.recoveryCode) setShown(r.recoveryCode)
   }
+
+  const pinField = (value: string, set: (v: string) => void, placeholder: string): ReactElement => (
+    <input className="field" type="password" inputMode="numeric" maxLength={8} placeholder={placeholder} value={value} onChange={(e) => set(e.target.value.replace(/\D/g, ''))} />
+  )
 
   return (
     <>
       <h1>PIN lock</h1>
       <div className="card">
-        <Row label="Require a PIN to open Explorer" desc="You'll be asked for the PIN every time the browser starts, before any tabs are shown.">
-          <span className={`badge ${enabled ? 'ok' : ''}`}>{enabled ? 'On' : 'Off'}</span>
-          {enabled ? (
+        <Row label="Require a PIN to open Explorer" desc="You'll be asked for the PIN every time the app starts, before any tabs are shown.">
+          <span className={`badge ${status.enabled ? 'ok' : ''}`}>{status.enabled ? 'On' : 'Off'}</span>
+          {status.enabled ? (
             <>
               <button className="btn" onClick={() => setDialog('change')}>
                 Change PIN
@@ -386,30 +402,45 @@ function Security({ toast }: { toast: (m: string) => void }): ReactElement {
             </button>
           )}
         </Row>
+        {status.enabled && (
+          <Row label="Recovery code" desc={status.hasRecovery ? 'Lets you reset a forgotten PIN from the lock screen. Generating a new code invalidates the old one.' : 'No recovery code yet. Without one, a forgotten PIN cannot be reset from the lock screen.'}>
+            <span className={`badge ${status.hasRecovery ? 'ok' : 'warn'}`}>{status.hasRecovery ? 'Set' : 'Missing'}</span>
+            <button className="btn" onClick={() => setDialog('newcode')}>
+              {status.hasRecovery ? 'Generate new code' : 'Create code'}
+            </button>
+          </Row>
+        )}
       </div>
       <p style={{ color: 'var(--text-dim)', lineHeight: 1.5 }}>
-        The PIN is stored only as a salted hash and repeated wrong attempts are rate-limited. It controls access to the browser itself; it does not encrypt your profile files on disk.
+        The PIN and recovery code are stored only as salted hashes, and repeated wrong attempts are rate-limited. They control access to the app itself; they do not encrypt your profile files on disk.
       </p>
 
       {dialog && (
         <Modal
-          title={dialog === 'set' ? 'Set a PIN' : dialog === 'change' ? 'Change PIN' : 'Turn off PIN lock'}
+          title={dialog === 'set' ? 'Set a PIN' : dialog === 'change' ? 'Change PIN' : dialog === 'newcode' ? 'New recovery code' : 'Turn off PIN lock'}
           onClose={close}
           onSubmit={() => void submit()}
-          submitLabel={dialog === 'disable' ? 'Turn off' : 'Save'}
+          submitLabel={dialog === 'disable' ? 'Turn off' : dialog === 'newcode' ? 'Continue' : 'Save'}
           danger={dialog === 'disable'}
           error={error}
         >
-          {(dialog === 'change' || dialog === 'disable') && (
-            <input className="field" type="password" inputMode="numeric" maxLength={8} placeholder="Current PIN" value={cur} onChange={(e) => setCur(e.target.value.replace(/\D/g, ''))} />
-          )}
-          {dialog !== 'disable' && (
+          {dialog !== 'set' && pinField(cur, setCur, 'Current PIN')}
+          {(dialog === 'set' || dialog === 'change') && (
             <>
-              <input className="field" type="password" inputMode="numeric" maxLength={8} placeholder="New PIN (4–8 digits)" value={next} onChange={(e) => setNext(e.target.value.replace(/\D/g, ''))} />
-              <input className="field" type="password" inputMode="numeric" maxLength={8} placeholder="Repeat new PIN" value={again} onChange={(e) => setAgain(e.target.value.replace(/\D/g, ''))} />
+              {pinField(next, setNext, 'New PIN (4–8 digits)')}
+              {pinField(again, setAgain, 'Repeat new PIN')}
             </>
           )}
         </Modal>
+      )}
+
+      {shown && (
+        <div className="modal-bg">
+          <div className="modal">
+            <h2>Save your recovery code</h2>
+            <RecoveryCodeView code={shown} onDone={() => setShown(null)} doneLabel="Done" />
+          </div>
+        </div>
       )}
     </>
   )
