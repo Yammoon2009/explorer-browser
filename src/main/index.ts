@@ -4,6 +4,7 @@ import { adblock } from './adblock'
 import { getSettings } from './data'
 import { registerIpc } from './ipc'
 import { pinStatus } from './pin'
+import * as updater from './updater'
 import { activeContexts, lastUsedProfileId } from './profiles'
 import { flushAllStores } from './store'
 import { internalBase, internalUrl } from './urls'
@@ -57,6 +58,7 @@ function showLockWindow(): void {
 function unlock(): void {
   if (unlocked) return
   unlocked = true
+  updater.apply()
   // open the browser first so closing the lock window never leaves the app with zero windows
   openBrowserWindow({ profileId: lastUsedProfileId(), startup: true, urls: startupUrls(process.argv) })
   const lw = lockWindow

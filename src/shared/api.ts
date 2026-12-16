@@ -9,6 +9,7 @@ import type {
   Profile,
   Settings,
   Suggestion,
+  UpdateStatus,
   VaultItem,
   VaultStatus,
   WindowState
@@ -75,6 +76,12 @@ export interface InvokeApi {
   // ad blocking
   'adblock:status': () => Promise<AdblockStatus>
   'adblock:refresh': () => Promise<void>
+
+  // updates
+  'updater:status': () => Promise<UpdateStatus>
+  'updater:check': () => Promise<void>
+  'updater:download': () => Promise<void>
+  'updater:install': () => Promise<void>
 
   // download vault
   'vault:status': () => Promise<VaultStatus>

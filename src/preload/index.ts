@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { BrowserApi } from '../shared/api'
+import { isSameInternalPage } from '../shared/sameInternal'
 
 // The main process passes the URL of our bundled UI. The API is only exposed to
 // pages served from there; main re-validates the sender on every call anyway.
@@ -7,14 +8,7 @@ const prefix = '--internal-base='
 const base = process.argv.find((a) => a.startsWith(prefix))?.slice(prefix.length)
 
 function isInternal(): boolean {
-  if (!base) return false
-  try {
-    const here = new URL(location.href)
-    const b = new URL(base)
-    return here.origin === b.origin && here.pathname === b.pathname
-  } catch {
-    return false
-  }
+  return !!base && isSameInternalPage(location.href, base)
 }
 
 if (isInternal()) {

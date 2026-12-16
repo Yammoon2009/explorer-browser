@@ -7,6 +7,7 @@ import { createProfile, deleteProfile, listProfiles, updateProfile } from './pro
 import { controllerForWebContents, controllers, openBrowserWindow, type BrowserWindowController } from './window'
 import { isInternalUrl } from './urls'
 import * as keyring from './keyring'
+import * as updater from './updater'
 import fs from 'fs'
 import {
   addFile,
@@ -120,6 +121,10 @@ export function registerIpc(h: Hooks): void {
     'data:clear': 'window',
     'adblock:status': 'window',
     'adblock:refresh': 'window',
+    'updater:status': 'window',
+    'updater:check': 'window',
+    'updater:download': 'window',
+    'updater:install': 'window',
     'vault:status': 'window',
     'vault:create': 'window',
     'vault:unlock': 'window',
@@ -202,6 +207,7 @@ export function registerIpc(h: Hooks): void {
     'settings:set': (_c, patch) => {
       const next = updateSettings(patch)
       if (patch.adblockLists) void adblock.load()
+      if (patch.autoUpdate !== undefined) updater.apply()
       return next
     },
     'profiles:list': (c) => ({ profiles: listProfiles(), currentId: ctrlOf(c).ctx.id }),
@@ -216,6 +222,11 @@ export function registerIpc(h: Hooks): void {
 
     'adblock:status': () => adblock.status(),
     'adblock:refresh': () => adblock.load(true),
+
+    'updater:status': () => updater.getStatus(),
+    'updater:check': () => updater.check(),
+    'updater:download': () => updater.download(),
+    'updater:install': () => updater.install(),
 
     'vault:status': () => vaultStatus(),
     'vault:create': (_c, pin) => {

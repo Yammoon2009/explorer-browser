@@ -1,7 +1,7 @@
 {
   "name": "explorer",
   "productName": "Explorer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A modern Chromium-based browser built with Electron, React and TypeScript",
   "main": "./out/main/index.js",
   "author": "Explorer",
@@ -11,11 +11,12 @@
     "build": "npm run typecheck && electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "dist": "npm run build && electron-builder --win"
+    "dist": "npm run build && electron-builder --win --publish never"
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3",
     "@ghostery/adblocker-electron-preload": "^2.20.3",
+    "electron-updater": "^6.8.11",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

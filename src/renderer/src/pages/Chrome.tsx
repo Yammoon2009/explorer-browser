@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { DEFAULT_SETTINGS, type AdblockStatus, type Bookmark, type DownloadEntry, type FindResult, type Settings, type Suggestion, type TabInfo, type WindowState } from '@shared/types'
+import { DEFAULT_SETTINGS, type AdblockStatus, type Bookmark, type DownloadEntry, type FindResult, type Settings, type Suggestion, type TabInfo, type UpdateStatus, type WindowState } from '@shared/types'
 import { Icon, type IconName } from '../components/Icons'
 import { Tile } from '../components/Tile'
 import { api, tileColor, useData } from '../hooks'
@@ -518,8 +518,15 @@ function MainMenu({ state, settings, onClose, onFind }: { state: WindowState; se
     void fn()
   }
   const open = (page: string) => run(() => api.invoke('tabs:new', `browser://${page}`))
+  const upd = useData<UpdateStatus>(['updater'], () => api.invoke('updater:status'), { state: 'idle', currentVersion: '', releasesUrl: '' })
   return (
     <div className="popup" style={{ width: 300 }}>
+      {upd.state === 'ready' && (
+        <>
+          <Item icon="refresh" label={`Restart to update (${upd.version})`} onClick={run(() => api.invoke('updater:install'))} />
+          <div className="menu-sep" />
+        </>
+      )}
       <Item icon="plus" label="New tab" hint="Ctrl+T" onClick={run(() => api.invoke('tabs:new'))} />
       <Item icon="window" label="New window" hint="Ctrl+N" onClick={run(() => api.invoke('window:new', {}))} />
       <Item icon="incognito" label="New private window" hint="Ctrl+Shift+N" onClick={run(() => api.invoke('window:new', { incognito: true }))} />

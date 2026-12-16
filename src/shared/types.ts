@@ -63,6 +63,8 @@ export interface Settings {
   startup: StartupMode
   showBookmarksBar: boolean
   askDownloadLocation: boolean
+  /** download updates in the background and install them on the next restart (opt-in) */
+  autoUpdate: boolean
   downloadPath: string
   sendDoNotTrack: boolean
   adblockEnabled: boolean
@@ -78,6 +80,7 @@ export const DEFAULT_SETTINGS: Settings = {
   startup: 'newtab',
   showBookmarksBar: true,
   askDownloadLocation: false,
+  autoUpdate: false,
   downloadPath: '',
   sendDoNotTrack: true,
   adblockEnabled: true,
@@ -198,7 +201,19 @@ export interface VaultStatus {
   bytes: number
 }
 
-export type DataKind = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'profiles' | 'adblock' | 'vault'
+export interface UpdateStatus {
+  state: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error' | 'unsupported'
+  currentVersion: string
+  /** the newer version, when there is one */
+  version?: string
+  percent?: number
+  error?: string
+  /** why updating from inside the app is not possible */
+  reason?: 'dev' | 'portable'
+  releasesUrl: string
+}
+
+export type DataKind = 'updater' | 'bookmarks' | 'history' | 'downloads' | 'settings' | 'profiles' | 'adblock' | 'vault'
 
 export interface FindResult {
   matches: number

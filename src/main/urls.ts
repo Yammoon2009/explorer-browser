@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'url'
 import path from 'path'
 import { SEARCH_ENGINES } from '../shared/types'
+import { isSameInternalPage } from '../shared/sameInternal'
 
 export const INTERNAL_PAGES = ['newtab', 'settings', 'bookmarks', 'history', 'downloads', 'vault', 'error'] as const
 export type InternalPage = (typeof INTERNAL_PAGES)[number]
@@ -18,13 +19,7 @@ export function internalUrl(page: string, params: Record<string, string> = {}): 
 }
 
 export function isInternalUrl(url: string): boolean {
-  try {
-    const a = new URL(url)
-    const b = new URL(internalBase)
-    return a.origin === b.origin && a.pathname === b.pathname
-  } catch {
-    return false
-  }
+  return isSameInternalPage(url, internalBase)
 }
 
 export function internalPageOf(url: string): string | null {

@@ -9,6 +9,11 @@ files:
   - resources/**
   - package.json
 asar: true
+publish:
+  provider: github
+  owner: Yammoon2009
+  repo: explorer-browser
+  releaseType: release
 win:
   icon: build/icon.ico
   target:

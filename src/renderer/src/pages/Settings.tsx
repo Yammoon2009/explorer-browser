@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
-import { DEFAULT_SETTINGS, FILTER_LISTS, SEARCH_ENGINES, type AdblockStatus, type PinStatus, type Profile, type Settings as SettingsT } from '@shared/types'
+import { DEFAULT_SETTINGS, FILTER_LISTS, SEARCH_ENGINES, type AdblockStatus, type PinStatus, type Profile, type UpdateStatus, type Settings as SettingsT } from '@shared/types'
 import { Icon, type IconName } from '../components/Icons'
 import { ColorPicker, Modal, SWATCHES, Switch } from '../components/Modal'
 import { RecoveryCodeView } from '../components/Recovery'
@@ -68,7 +68,7 @@ export function Settings(): ReactElement {
         {section === 'downloads' && <Downloads s={settings} set={set} />}
         {section === 'profiles' && <Profiles toast={showToast} />}
         {section === 'security' && <Security toast={showToast} />}
-        {section === 'about' && <About />}
+        {section === 'about' && <About s={settings} set={set} />}
       </main>
       {toast && <div className="toast">{toast}</div>}
     </div>
@@ -446,10 +446,61 @@ function Security({ toast }: { toast: (m: string) => void }): ReactElement {
   )
 }
 
-function About(): ReactElement {
+function updateLine(u: UpdateStatus): string {
+  switch (u.state) {
+    case 'checking':
+      return 'Checking for updates…'
+    case 'none':
+      return 'You’re up to date.'
+    case 'available':
+      return `Version ${u.version} is available.`
+    case 'downloading':
+      return `Downloading version ${u.version}… ${u.percent ?? 0}%`
+    case 'ready':
+      return `Version ${u.version} is ready. It installs the next time Explorer closes, or restart now.`
+    case 'error':
+      return `Couldn’t check for updates${u.error ? `: ${u.error}` : '.'}`
+    case 'unsupported':
+      return u.reason === 'portable' ? 'The portable version can’t update itself. Download the new version from GitHub Releases.' : 'Updates only work in the installed app.'
+    default:
+      return 'Updates are checked when you press the button.'
+  }
+}
+
+function About({ s, set }: { s: SettingsT; set: (p: Partial<SettingsT>) => void }): ReactElement {
+  const upd = useData<UpdateStatus>(['updater'], () => api.invoke('updater:status'), { state: 'idle', currentVersion: '', releasesUrl: '' })
+  const busy = upd.state === 'checking' || upd.state === 'downloading'
   return (
     <>
       <h1>About</h1>
+      <h2>Updates</h2>
+      <div className="card">
+        <Row label={`Explorer ${upd.currentVersion}`} desc={updateLine(upd)}>
+          {upd.state === 'available' && (
+            <button className="btn primary" onClick={() => void api.invoke('updater:download')}>
+              Download
+            </button>
+          )}
+          {upd.state === 'ready' && (
+            <button className="btn primary" onClick={() => void api.invoke('updater:install')}>
+              Restart to update
+            </button>
+          )}
+          {upd.state === 'unsupported' && upd.reason === 'portable' && (
+            <button className="btn" onClick={() => void api.invoke('tabs:new', upd.releasesUrl)}>
+              Open releases
+            </button>
+          )}
+          {upd.state !== 'unsupported' && upd.state !== 'ready' && (
+            <button className="btn" disabled={busy} onClick={() => void api.invoke('updater:check')}>
+              Check for updates
+            </button>
+          )}
+        </Row>
+        <Row label="Download updates automatically" desc="Off by default. When on, Explorer checks GitHub every few hours, downloads new versions in the background and installs them the next time you close it. Checking contacts github.com.">
+          <Switch on={s.autoUpdate} disabled={upd.state === 'unsupported'} onChange={(v) => set({ autoUpdate: v })} />
+        </Row>
+      </div>
       <div className="card">
         <Row label="Explorer" desc="A Chromium-based browser built with Electron, React and TypeScript." />
         <Row label="Ad blocking" desc="Powered by the Ghostery adblocker engine with EasyList and AdGuard filter lists." />
