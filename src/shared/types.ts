@@ -182,7 +182,23 @@ export interface AdblockStatus {
   error: string | null
 }
 
-export type DataKind = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'profiles' | 'adblock'
+export interface VaultItem {
+  id: string
+  name: string
+  size: number
+  addedAt: number
+}
+
+export interface VaultStatus {
+  /** a vault has been created */
+  exists: boolean
+  /** the PIN was entered recently enough to open it */
+  unlocked: boolean
+  count: number
+  bytes: number
+}
+
+export type DataKind = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'profiles' | 'adblock' | 'vault'
 
 export interface FindResult {
   matches: number

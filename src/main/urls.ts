@@ -2,7 +2,7 @@ import { pathToFileURL } from 'url'
 import path from 'path'
 import { SEARCH_ENGINES } from '../shared/types'
 
-export const INTERNAL_PAGES = ['newtab', 'settings', 'bookmarks', 'history', 'downloads', 'error'] as const
+export const INTERNAL_PAGES = ['newtab', 'settings', 'bookmarks', 'history', 'downloads', 'vault', 'error'] as const
 export type InternalPage = (typeof INTERNAL_PAGES)[number]
 
 /** URL of the bundled React UI (dev server or packaged index.html). Query selects the page. */

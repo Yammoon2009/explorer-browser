@@ -12,6 +12,23 @@ export function Downloads(): ReactElement {
 
   const needle = q.trim().toLowerCase()
   const rows = needle ? items.filter((d) => d.filename.toLowerCase().includes(needle) || d.url.toLowerCase().includes(needle)) : items
+  const [note, setNote] = useState<string | null>(null)
+  const moveToVault = async (id: string): Promise<void> => {
+    let msg: string
+    try {
+      const s = await api.invoke('vault:status')
+      if (!s.exists) msg = 'Create your vault first (menu, then Vault).'
+      else if (!s.unlocked) msg = 'Unlock your vault first (menu, then Vault).'
+      else {
+        const r = await api.invoke('vault:addDownload', id)
+        msg = r.ok ? 'Moved to the vault and encrypted' : (r.error ?? 'Could not move the file')
+      }
+    } catch {
+      msg = 'Could not move the file'
+    }
+    setNote(msg)
+    setTimeout(() => setNote(null), 3500)
+  }
   const act = (ch: 'downloads:pause' | 'downloads:resume' | 'downloads:cancel' | 'downloads:open' | 'downloads:show' | 'downloads:remove', id: string): void => void api.invoke(ch, id)
 
   return (
@@ -24,6 +41,7 @@ export function Downloads(): ReactElement {
             Clear all
           </button>
         </div>
+        {note && <div className="badge ok" style={{ marginBottom: 12 }}>{note}</div>}
         {rows.length === 0 ? (
           <div className="empty">{needle ? 'No matching downloads.' : 'No downloads yet.'}</div>
         ) : (
@@ -74,6 +92,11 @@ export function Downloads(): ReactElement {
                     {d.state === 'completed' && (
                       <button className="icon-btn" title="Open file" onClick={() => act('downloads:open', d.id)}>
                         <Icon name="external" />
+                      </button>
+                    )}
+                    {d.state === 'completed' && (
+                      <button className="icon-btn" title="Move to encrypted vault" onClick={() => void moveToVault(d.id)}>
+                        <Icon name="lock" />
                       </button>
                     )}
                     {!live && (

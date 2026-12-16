@@ -134,10 +134,10 @@ export class ProfileContext {
     const dir = path.join(profilesRoot(), profile.id)
     const file = (n: string): string | null => (incognito ? null : path.join(dir, n))
     this.session = incognito ? session.fromPartition(`incognito-${profile.id}`) : session.fromPartition(`persist:profile-${profile.id}`)
-    this.bookmarks = new JsonStore<Bookmark[]>(file('bookmarks.json'), [])
-    this.history = new JsonStore<HistoryEntry[]>(file('history.json'), [])
-    this.downloads = new JsonStore<DownloadEntry[]>(file('downloads.json'), [])
-    this.sessionTabs = new JsonStore<{ urls: string[] }>(file('session.json'), { urls: [] })
+    this.bookmarks = new JsonStore<Bookmark[]>(file('bookmarks.json'), [], true)
+    this.history = new JsonStore<HistoryEntry[]>(file('history.json'), [], true)
+    this.downloads = new JsonStore<DownloadEntry[]>(file('downloads.json'), [], true)
+    this.sessionTabs = new JsonStore<{ urls: string[] }>(file('session.json'), { urls: [] }, true)
     for (const d of this.downloads.data) if (d.state === 'progressing' || d.state === 'paused') d.state = 'interrupted'
     this.configureSession()
   }

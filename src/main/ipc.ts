@@ -1,4 +1,4 @@
-import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import { app, dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import type { InvokeApi } from '../shared/api'
 import { adblock } from './adblock'
 import { broadcast, getSettings, updateSettings } from './data'
@@ -6,6 +6,29 @@ import { disablePin, pinStatus, recoverPin, regenerateRecovery, setPin, skipPinS
 import { createProfile, deleteProfile, listProfiles, updateProfile } from './profiles'
 import { controllerForWebContents, controllers, openBrowserWindow, type BrowserWindowController } from './window'
 import { isInternalUrl } from './urls'
+import * as keyring from './keyring'
+import fs from 'fs'
+import {
+  addFile,
+  cleanTemp,
+  cleanTempSync,
+  createVault,
+  destroyVault,
+  exportItem,
+  itemName,
+  listItems,
+  lockVault,
+  openItem,
+  peekRecovery,
+  removeItem,
+  rewrapAll,
+  rewrapPin,
+  rewrapRecovery,
+  unlockWithPin,
+  vaultExists,
+  vaultItemCount,
+  vaultStatus
+} from './vault'
 
 interface Hooks {
   lockWindow: () => BrowserWindow | null
@@ -44,6 +67,9 @@ function ctrlOf(c: Caller): BrowserWindowController {
 
 export function registerIpc(h: Hooks): void {
   hooks = h
+  // decrypted copies of vault files opened in other apps never outlive the app
+  void cleanTemp()
+  app.on('will-quit', cleanTempSync)
 
   const access: Record<keyof InvokeApi, Access> = {
     'state:get': 'chrome',
@@ -94,6 +120,17 @@ export function registerIpc(h: Hooks): void {
     'data:clear': 'window',
     'adblock:status': 'window',
     'adblock:refresh': 'window',
+    'vault:status': 'window',
+    'vault:create': 'window',
+    'vault:unlock': 'window',
+    'vault:lock': 'window',
+    'vault:list': 'window',
+    'vault:addFiles': 'window',
+    'vault:addDownload': 'window',
+    'vault:open': 'window',
+    'vault:export': 'window',
+    'vault:remove': 'window',
+    'vault:destroy': 'window',
     'pin:status': 'window+lock',
     'pin:set': 'window+lock',
     'pin:disable': 'window',
@@ -180,6 +217,80 @@ export function registerIpc(h: Hooks): void {
     'adblock:status': () => adblock.status(),
     'adblock:refresh': () => adblock.load(true),
 
+    'vault:status': () => vaultStatus(),
+    'vault:create': (_c, pin) => {
+      if (vaultExists()) throw new Error('The vault already exists')
+      // the vault key is wrapped by the PIN and by a recovery code, so creating it issues a fresh code
+      const r = regenerateRecovery(String(pin))
+      if (!r.ok || !r.recoveryCode) return { ok: false, error: r.error ?? 'Incorrect PIN' }
+      createVault(String(pin), r.recoveryCode)
+      keyring.onNewRecovery(r.recoveryCode)
+      broadcast('vault')
+      return r
+    },
+    'vault:unlock': (_c, pin) => {
+      const r = verifyPin(String(pin))
+      if (!r.ok) return { ok: false, error: r.error, locked: r.locked }
+      if (!unlockWithPin(String(pin))) return { ok: false, error: 'The vault could not be opened' }
+      return { ok: true }
+    },
+    'vault:lock': () => {
+      lockVault()
+      broadcast('vault')
+    },
+    'vault:list': () => listItems(),
+    'vault:addFiles': async (c, deleteOriginals) => {
+      const win = ctrlOf(c).win
+      const pick = await dialog.showOpenDialog(win, { title: 'Add files to the vault', properties: ['openFile', 'multiSelections'] })
+      const failed: string[] = []
+      let added = 0
+      if (!pick.canceled) {
+        for (const file of pick.filePaths) {
+          try {
+            await addFile(file, !!deleteOriginals)
+            added++
+          } catch {
+            failed.push(file)
+          }
+        }
+      }
+      broadcast('vault')
+      return { added, failed }
+    },
+    'vault:addDownload': async (c, id) => {
+      const ctx = ctrlOf(c).ctx
+      const entry = ctx.downloads.data.find((d) => d.id === id)
+      if (!entry || entry.state !== 'completed' || !fs.existsSync(entry.savePath)) return { ok: false, error: 'That file is no longer available' }
+      try {
+        await addFile(entry.savePath, true)
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : 'Could not encrypt the file' }
+      }
+      ctx.downloadAction(id, 'remove')
+      broadcast('vault')
+      return { ok: true }
+    },
+    'vault:open': (_c, id) => openItem(String(id)),
+    'vault:export': async (c, id) => {
+      const name = itemName(String(id))
+      if (!name) throw new Error('File not found')
+      const pick = await dialog.showSaveDialog(ctrlOf(c).win, { title: 'Export from vault', defaultPath: name })
+      if (pick.canceled || !pick.filePath) return false
+      await exportItem(String(id), pick.filePath)
+      return true
+    },
+    'vault:remove': async (_c, id) => {
+      await removeItem(String(id))
+      broadcast('vault')
+    },
+    'vault:destroy': async (_c, pin) => {
+      const r = verifyPin(String(pin))
+      if (!r.ok) return { ok: false, error: r.locked ? `Too many attempts. Try again in ${r.locked}s` : 'Incorrect PIN' }
+      await destroyVault()
+      broadcast('vault')
+      return { ok: true }
+    },
+
     'pin:status': () => pinStatus(),
     'pin:set': (c, newPin, currentPin) => {
       // from the lock screen a PIN may only be created during first-run setup
@@ -187,20 +298,52 @@ export function registerIpc(h: Hooks): void {
       const r = setPin(String(newPin), currentPin)
       // on the lock screen the recovery code must be shown before we let the user in
       if (r.ok && c.kind === 'lock') pendingUnlock = true
+      if (r.ok) {
+        keyring.onPinSet(String(newPin), r.recoveryCode)
+        if (c.kind !== 'lock') {
+          rewrapPin(String(newPin))
+          if (r.recoveryCode) rewrapRecovery(r.recoveryCode)
+        }
+      }
       return r
     },
-    'pin:disable': (_c, current) => disablePin(String(current)),
+    'pin:disable': async (_c, current) => {
+      if (vaultExists() && vaultItemCount() > 0) return { ok: false, error: 'Your download vault still has files in it. Export or delete them first.' }
+      const r = disablePin(String(current))
+      if (r.ok) {
+        keyring.dropKeyring()
+        if (vaultExists()) await destroyVault()
+      }
+      return r
+    },
     'pin:verify': (_c, pin) => {
       const r = verifyPin(String(pin))
-      if (r.ok) hooks.onUnlock()
+      if (r.ok) {
+        keyring.unlockWithPin(String(pin))
+        if (vaultExists()) unlockWithPin(String(pin))
+        hooks.onUnlock()
+      }
       return r
     },
     'pin:recover': (_c, code, newPin) => {
+      const key = vaultExists() ? peekRecovery(String(code)) : null
+      const dataKey = keyring.peekRecovery(String(code))
       const r = recoverPin(String(code), String(newPin))
-      if (r.ok) pendingUnlock = true
+      if (r.ok) {
+        if (key && r.recoveryCode) rewrapAll(key, String(newPin), r.recoveryCode)
+        if (r.recoveryCode) keyring.onRecovered(dataKey, String(newPin), r.recoveryCode)
+        pendingUnlock = true
+      }
       return r
     },
-    'pin:newRecovery': (_c, pin) => regenerateRecovery(String(pin)),
+    'pin:newRecovery': (_c, pin) => {
+      const r = regenerateRecovery(String(pin))
+      if (r.ok && r.recoveryCode) {
+        rewrapRecovery(r.recoveryCode)
+        keyring.onNewRecovery(r.recoveryCode)
+      }
+      return r
+    },
     'pin:continue': () => {
       if (!pendingUnlock) throw new Error('Not allowed')
       pendingUnlock = false

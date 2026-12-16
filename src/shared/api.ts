@@ -9,6 +9,8 @@ import type {
   Profile,
   Settings,
   Suggestion,
+  VaultItem,
+  VaultStatus,
   WindowState
 } from './types'
 
@@ -73,6 +75,19 @@ export interface InvokeApi {
   // ad blocking
   'adblock:status': () => Promise<AdblockStatus>
   'adblock:refresh': () => Promise<void>
+
+  // download vault
+  'vault:status': () => Promise<VaultStatus>
+  'vault:create': (pin: string) => Promise<{ ok: boolean; error?: string; recoveryCode?: string }>
+  'vault:unlock': (pin: string) => Promise<{ ok: boolean; error?: string; locked?: number }>
+  'vault:lock': () => Promise<void>
+  'vault:list': () => Promise<VaultItem[]>
+  'vault:addFiles': (deleteOriginals: boolean) => Promise<{ added: number; failed: string[] }>
+  'vault:addDownload': (downloadId: string) => Promise<{ ok: boolean; error?: string }>
+  'vault:open': (id: string) => Promise<void>
+  'vault:export': (id: string) => Promise<boolean>
+  'vault:remove': (id: string) => Promise<void>
+  'vault:destroy': (pin: string) => Promise<{ ok: boolean; error?: string }>
 
   // PIN
   'pin:status': () => Promise<PinStatus>

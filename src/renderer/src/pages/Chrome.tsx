@@ -533,6 +533,7 @@ function MainMenu({ state, settings, onClose, onFind }: { state: WindowState; se
       />
       <Item icon="clock" label="History" hint="Ctrl+H" onClick={open('history')} />
       <Item icon="download" label="Downloads" hint="Ctrl+J" onClick={open('downloads')} />
+      <Item icon="lock" label="Vault" onClick={open('vault')} />
       <div className="menu-sep" />
       <div className="zoom-row">
         <span className="grow">Zoom</span>

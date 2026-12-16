@@ -49,7 +49,7 @@ function same(a: string, b: string): boolean {
   return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y)
 }
 
-const normalizeCode = (code: string): string => String(code).toUpperCase().replace(/[^A-Z0-9]/g, '')
+export const normalizeCode = (code: string): string => String(code).toUpperCase().replace(/[^A-Z0-9]/g, '')
 
 function newRecoveryCode(): string {
   let raw = ''
