@@ -1,0 +1,447 @@
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
+import { DEFAULT_SETTINGS, FILTER_LISTS, SEARCH_ENGINES, type AdblockStatus, type PinStatus, type Profile, type Settings as SettingsT } from '@shared/types'
+import { Icon, type IconName } from '../components/Icons'
+import { ColorPicker, Modal, SWATCHES, Switch } from '../components/Modal'
+import { api, useData, useToast } from '../hooks'
+
+const SECTIONS: { id: string; label: string; icon: IconName }[] = [
+  { id: 'general', label: 'General', icon: 'gear' },
+  { id: 'privacy', label: 'Privacy & ad blocking', icon: 'shieldCheck' },
+  { id: 'downloads', label: 'Downloads', icon: 'download' },
+  { id: 'profiles', label: 'Profiles', icon: 'user' },
+  { id: 'security', label: 'PIN lock', icon: 'lock' },
+  { id: 'about', label: 'About', icon: 'info' }
+]
+
+function Row({ label, desc, children }: { label: string; desc?: string; children?: ReactNode }): ReactElement {
+  return (
+    <div className="row">
+      <div className="grow">
+        <div className="label">{label}</div>
+        {desc && <div className="desc">{desc}</div>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+export function Settings(): ReactElement {
+  const settings = useData<SettingsT>(['settings'], () => api.invoke('settings:get'), DEFAULT_SETTINGS)
+  const [section, setSection] = useState(() => (SECTIONS.some((s) => s.id === location.hash.slice(1)) ? location.hash.slice(1) : 'general'))
+  const [toast, showToast] = useToast()
+
+  useEffect(() => {
+    document.title = 'Settings'
+    const onHash = (): void => {
+      const h = location.hash.slice(1)
+      if (SECTIONS.some((s) => s.id === h)) setSection(h)
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  const set = (patch: Partial<SettingsT>): void => void api.invoke('settings:set', patch)
+
+  return (
+    <div className="page settings-layout">
+      <nav className="side">
+        <h1>Settings</h1>
+        {SECTIONS.map((s) => (
+          <a
+            key={s.id}
+            href={`#${s.id}`}
+            className={section === s.id ? 'sel' : ''}
+            onClick={(e) => {
+              e.preventDefault()
+              history.replaceState(null, '', `#${s.id}`)
+              setSection(s.id)
+            }}
+          >
+            <Icon name={s.icon} size={16} /> {s.label}
+          </a>
+        ))}
+      </nav>
+      <main className="settings-main">
+        {section === 'general' && <General s={settings} set={set} />}
+        {section === 'privacy' && <Privacy s={settings} set={set} toast={showToast} />}
+        {section === 'downloads' && <Downloads s={settings} set={set} />}
+        {section === 'profiles' && <Profiles toast={showToast} />}
+        {section === 'security' && <Security toast={showToast} />}
+        {section === 'about' && <About />}
+      </main>
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  )
+}
+
+type SectionProps = { s: SettingsT; set: (p: Partial<SettingsT>) => void }
+
+function General({ s, set }: SectionProps): ReactElement {
+  return (
+    <>
+      <h1>General</h1>
+      <div className="card">
+        <Row label="Theme" desc="Applies to the browser and to sites that follow your system theme">
+          <select className="field" value={s.theme} onChange={(e) => set({ theme: e.target.value as SettingsT['theme'] })}>
+            <option value="system">Match system</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </Row>
+        <Row label="Default search engine" desc="Used when you type something other than an address">
+          <select className="field" value={s.searchEngine} onChange={(e) => set({ searchEngine: e.target.value })}>
+            {SEARCH_ENGINES.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </select>
+        </Row>
+        <Row label="Show bookmarks bar">
+          <Switch on={s.showBookmarksBar} onChange={(v) => set({ showBookmarksBar: v })} />
+        </Row>
+      </div>
+      <h2>On startup</h2>
+      <div className="card">
+        <Row label="When Explorer starts">
+          <select className="field" value={s.startup} onChange={(e) => set({ startup: e.target.value as SettingsT['startup'] })}>
+            <option value="newtab">Open the New Tab page</option>
+            <option value="homepage">Open the home page</option>
+            <option value="restore">Continue where I left off</option>
+          </select>
+        </Row>
+        <HomepageRow value={s.homepage} onSave={(v) => set({ homepage: v })} />
+      </div>
+    </>
+  )
+}
+
+function HomepageRow({ value, onSave }: { value: string; onSave: (v: string) => void }): ReactElement {
+  const [v, setV] = useState(value)
+  useEffect(() => setV(value), [value])
+  return (
+    <Row label="Home page" desc="Opened by the Home button. Use browser://newtab for the New Tab page.">
+      <input
+        className="field"
+        style={{ width: 260 }}
+        value={v}
+        onChange={(e) => setV(e.target.value)}
+        onBlur={() => v.trim() && v !== value && onSave(v.trim())}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      />
+    </Row>
+  )
+}
+
+function Privacy({ s, set, toast }: SectionProps & { toast: (m: string) => void }): ReactElement {
+  const status = useData<AdblockStatus | null>(['adblock'], () => api.invoke('adblock:status'), null)
+  const [clear, setClear] = useState({ history: true, cache: true, cookies: false, downloads: false })
+  const [busy, setBusy] = useState(false)
+
+  const statusText = !status
+    ? ''
+    : status.loading
+      ? 'Updating filter lists…'
+      : status.ready
+        ? `Active${status.lastUpdated ? ` · updated ${new Date(status.lastUpdated).toLocaleString()}` : ''}`
+        : status.error
+          ? `Could not download lists: ${status.error}`
+          : 'Waiting for filter lists…'
+
+  return (
+    <>
+      <h1>Privacy &amp; ad blocking</h1>
+      <div className="card">
+        <Row label="Block ads and trackers" desc="Blocks requests and hides page elements using EasyList and AdGuard filter lists">
+          <Switch on={s.adblockEnabled} onChange={(v) => set({ adblockEnabled: v })} />
+        </Row>
+        <Row label="Status" desc={statusText}>
+          <span className={`badge ${status?.ready ? 'ok' : status?.error ? 'warn' : ''}`}>{(status?.totalBlocked ?? 0).toLocaleString()} blocked</span>
+          <button className="btn" disabled={status?.loading} onClick={() => void api.invoke('adblock:refresh').then(() => toast('Filter lists updated'))}>
+            <Icon name="refresh" /> Update now
+          </button>
+        </Row>
+      </div>
+
+      <h2>Filter lists</h2>
+      <div className="card">
+        {FILTER_LISTS.map((l) => (
+          <Row key={l.id} label={l.name} desc={l.description}>
+            <Switch on={!!s.adblockLists[l.id]} disabled={!s.adblockEnabled} onChange={(v) => set({ adblockLists: { ...s.adblockLists, [l.id]: v } })} />
+          </Row>
+        ))}
+      </div>
+
+      <h2>Sites with ad blocking turned off</h2>
+      <div className="card">
+        {s.adblockAllowlist.length === 0 && <Row label="None" desc="Use the shield button in the toolbar to turn blocking off for a site." />}
+        {s.adblockAllowlist.map((h) => (
+          <Row key={h} label={h}>
+            <button className="btn" onClick={() => set({ adblockAllowlist: s.adblockAllowlist.filter((x) => x !== h) })}>
+              Remove
+            </button>
+          </Row>
+        ))}
+      </div>
+
+      <h2>Privacy</h2>
+      <div className="card">
+        <Row label="Send “Do Not Track” and Global Privacy Control" desc="Asks sites not to sell or share your data">
+          <Switch on={s.sendDoNotTrack} onChange={(v) => set({ sendDoNotTrack: v })} />
+        </Row>
+      </div>
+
+      <h2>Clear browsing data</h2>
+      <div className="card">
+        {(
+          [
+            ['history', 'Browsing history'],
+            ['downloads', 'Download list'],
+            ['cookies', 'Cookies and site data'],
+            ['cache', 'Cached images and files']
+          ] as const
+        ).map(([k, label]) => (
+          <Row key={k} label={label}>
+            <Switch on={clear[k]} onChange={(v) => setClear({ ...clear, [k]: v })} />
+          </Row>
+        ))}
+        <Row label="This clears data for the current profile only.">
+          <button
+            className="btn danger"
+            disabled={busy || !Object.values(clear).some(Boolean)}
+            onClick={async () => {
+              setBusy(true)
+              await api.invoke('data:clear', clear)
+              setBusy(false)
+              toast('Browsing data cleared')
+            }}
+          >
+            Clear data
+          </button>
+        </Row>
+      </div>
+    </>
+  )
+}
+
+function Downloads({ s, set }: SectionProps): ReactElement {
+  const [path, setPath] = useState(s.downloadPath)
+  useEffect(() => setPath(s.downloadPath), [s.downloadPath])
+  return (
+    <>
+      <h1>Downloads</h1>
+      <div className="card">
+        <Row label="Download folder" desc="Leave empty to use your system Downloads folder">
+          <input
+            className="field"
+            style={{ width: 280 }}
+            placeholder="Default Downloads folder"
+            value={path}
+            onChange={(e) => setPath(e.target.value)}
+            onBlur={() => path !== s.downloadPath && set({ downloadPath: path.trim() })}
+          />
+        </Row>
+        <Row label="Ask where to save each file">
+          <Switch on={s.askDownloadLocation} onChange={(v) => set({ askDownloadLocation: v })} />
+        </Row>
+      </div>
+    </>
+  )
+}
+
+function Profiles({ toast }: { toast: (m: string) => void }): ReactElement {
+  const data = useData(['profiles'], () => api.invoke('profiles:list'), { profiles: [] as Profile[], currentId: '' })
+  const [edit, setEdit] = useState<{ id?: string; name: string; color: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const save = async (): Promise<void> => {
+    if (!edit) return
+    if (!edit.name.trim()) return setError('Enter a name')
+    if (edit.id) await api.invoke('profiles:update', edit.id, { name: edit.name, color: edit.color })
+    else await api.invoke('profiles:create', edit.name, edit.color)
+    setEdit(null)
+    setError(null)
+  }
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Profiles</h1>
+        <button className="btn primary" onClick={() => setEdit({ name: '', color: SWATCHES[data.profiles.length % SWATCHES.length] })}>
+          <Icon name="plus" /> Add profile
+        </button>
+      </div>
+      <p style={{ color: 'var(--text-dim)', marginTop: -8 }}>
+        Each profile keeps its own cookies, logins, history, bookmarks and downloads, so you can stay signed in to different accounts side by side.
+      </p>
+      <div className="card">
+        {data.profiles.map((p) => (
+          <div className="row" key={p.id}>
+            <span className="avatar" style={{ background: p.color, width: 34, height: 34, fontSize: 15 }}>
+              {(p.name[0] ?? '?').toUpperCase()}
+            </span>
+            <div className="grow">
+              <div className="label">
+                {p.name} {p.id === data.currentId && <span className="badge ok">This window</span>}
+              </div>
+            </div>
+            <button className="btn" onClick={() => void api.invoke('profiles:open', p.id)}>
+              <Icon name="window" /> Open window
+            </button>
+            <button className="icon-btn" title="Edit" onClick={() => setEdit({ id: p.id, name: p.name, color: p.color })}>
+              <Icon name="edit" />
+            </button>
+            {p.id !== 'default' && (
+              <button
+                className="icon-btn"
+                title="Delete profile"
+                onClick={async () => {
+                  if (!confirm(`Delete profile “${p.name}” and all of its data?`)) return
+                  try {
+                    await api.invoke('profiles:delete', p.id)
+                  } catch (e) {
+                    toast(String((e as Error).message).replace(/^Error invoking remote method '[^']+': Error: /, ''))
+                  }
+                }}
+              >
+                <Icon name="trash" />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {edit && (
+        <Modal
+          title={edit.id ? 'Edit profile' : 'New profile'}
+          onClose={() => {
+            setEdit(null)
+            setError(null)
+          }}
+          onSubmit={() => void save()}
+          error={error}
+        >
+          <input className="field" placeholder="Profile name" maxLength={40} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+          <ColorPicker value={edit.color} onChange={(color) => setEdit({ ...edit, color })} />
+        </Modal>
+      )}
+    </>
+  )
+}
+
+type PinDialog = null | 'set' | 'change' | 'disable'
+
+function Security({ toast }: { toast: (m: string) => void }): ReactElement {
+  const status = useData<PinStatus>(['settings'], () => api.invoke('pin:status'), { enabled: false, needsSetup: false })
+  const [dialog, setDialog] = useState<PinDialog>(null)
+  const [cur, setCur] = useState('')
+  const [next, setNext] = useState('')
+  const [again, setAgain] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [enabled, setEnabled] = useState(status.enabled)
+  useEffect(() => setEnabled(status.enabled), [status.enabled])
+
+  const close = (): void => {
+    setDialog(null)
+    setCur('')
+    setNext('')
+    setAgain('')
+    setError(null)
+  }
+
+  const submit = async (): Promise<void> => {
+    if (dialog === 'disable') {
+      const r = await api.invoke('pin:disable', cur)
+      if (!r.ok) return setError(r.error ?? 'Incorrect PIN')
+      setEnabled(false)
+      toast('PIN lock turned off')
+      return close()
+    }
+    if (!/^\d{4,8}$/.test(next)) return setError('The PIN must be 4 to 8 digits')
+    if (next !== again) return setError('The PINs do not match')
+    const r = await api.invoke('pin:set', next, dialog === 'change' ? cur : undefined)
+    if (!r.ok) return setError(r.error ?? 'Could not set PIN')
+    setEnabled(true)
+    toast(dialog === 'change' ? 'PIN changed' : 'PIN lock turned on')
+    close()
+  }
+
+  return (
+    <>
+      <h1>PIN lock</h1>
+      <div className="card">
+        <Row label="Require a PIN to open Explorer" desc="You'll be asked for the PIN every time the browser starts, before any tabs are shown.">
+          <span className={`badge ${enabled ? 'ok' : ''}`}>{enabled ? 'On' : 'Off'}</span>
+          {enabled ? (
+            <>
+              <button className="btn" onClick={() => setDialog('change')}>
+                Change PIN
+              </button>
+              <button className="btn danger" onClick={() => setDialog('disable')}>
+                Turn off
+              </button>
+            </>
+          ) : (
+            <button className="btn primary" onClick={() => setDialog('set')}>
+              Set PIN
+            </button>
+          )}
+        </Row>
+      </div>
+      <p style={{ color: 'var(--text-dim)', lineHeight: 1.5 }}>
+        The PIN is stored only as a salted hash and repeated wrong attempts are rate-limited. It controls access to the browser itself; it does not encrypt your profile files on disk.
+      </p>
+
+      {dialog && (
+        <Modal
+          title={dialog === 'set' ? 'Set a PIN' : dialog === 'change' ? 'Change PIN' : 'Turn off PIN lock'}
+          onClose={close}
+          onSubmit={() => void submit()}
+          submitLabel={dialog === 'disable' ? 'Turn off' : 'Save'}
+          danger={dialog === 'disable'}
+          error={error}
+        >
+          {(dialog === 'change' || dialog === 'disable') && (
+            <input className="field" type="password" inputMode="numeric" maxLength={8} placeholder="Current PIN" value={cur} onChange={(e) => setCur(e.target.value.replace(/\D/g, ''))} />
+          )}
+          {dialog !== 'disable' && (
+            <>
+              <input className="field" type="password" inputMode="numeric" maxLength={8} placeholder="New PIN (4–8 digits)" value={next} onChange={(e) => setNext(e.target.value.replace(/\D/g, ''))} />
+              <input className="field" type="password" inputMode="numeric" maxLength={8} placeholder="Repeat new PIN" value={again} onChange={(e) => setAgain(e.target.value.replace(/\D/g, ''))} />
+            </>
+          )}
+        </Modal>
+      )}
+    </>
+  )
+}
+
+function About(): ReactElement {
+  return (
+    <>
+      <h1>About</h1>
+      <div className="card">
+        <Row label="Explorer" desc="A Chromium-based browser built with Electron, React and TypeScript." />
+        <Row label="Ad blocking" desc="Powered by the Ghostery adblocker engine with EasyList and AdGuard filter lists." />
+        <Row label="Extensions" desc="Chrome Web Store extensions are not supported in this browser." />
+      </div>
+      <h2>Keyboard shortcuts</h2>
+      <div className="card">
+        {[
+          ['New tab / close tab', 'Ctrl+T / Ctrl+W'],
+          ['Reopen closed tab', 'Ctrl+Shift+T'],
+          ['Next / previous tab', 'Ctrl+Tab / Ctrl+Shift+Tab'],
+          ['Focus address bar', 'Ctrl+L'],
+          ['Bookmark page', 'Ctrl+D'],
+          ['Find in page', 'Ctrl+F'],
+          ['History / Downloads', 'Ctrl+H / Ctrl+J'],
+          ['New private window', 'Ctrl+Shift+N'],
+          ['Developer tools', 'F12']
+        ].map(([a, b]) => (
+          <Row key={a} label={a}>
+            <span className="badge">{b}</span>
+          </Row>
+        ))}
+      </div>
+    </>
+  )
+}

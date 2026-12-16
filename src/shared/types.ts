@@ -1,0 +1,188 @@
+export type ThemeMode = 'system' | 'light' | 'dark'
+export type StartupMode = 'newtab' | 'homepage' | 'restore'
+
+export interface SearchEngine {
+  id: string
+  name: string
+  /** `%s` is replaced with the URL-encoded query */
+  url: string
+}
+
+export const SEARCH_ENGINES: SearchEngine[] = [
+  { id: 'google', name: 'Google', url: 'https://www.google.com/search?q=%s' },
+  { id: 'duckduckgo', name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=%s' },
+  { id: 'bing', name: 'Bing', url: 'https://www.bing.com/search?q=%s' },
+  { id: 'brave', name: 'Brave Search', url: 'https://search.brave.com/search?q=%s' },
+  { id: 'ecosia', name: 'Ecosia', url: 'https://www.ecosia.org/search?q=%s' }
+]
+
+export interface FilterListDef {
+  id: string
+  name: string
+  description: string
+  url: string
+}
+
+export const FILTER_LISTS: FilterListDef[] = [
+  {
+    id: 'easylist',
+    name: 'EasyList',
+    description: 'Primary ad-blocking list',
+    url: 'https://easylist.to/easylist/easylist.txt'
+  },
+  {
+    id: 'easyprivacy',
+    name: 'EasyPrivacy',
+    description: 'Blocks trackers and analytics',
+    url: 'https://easylist.to/easylist/easyprivacy.txt'
+  },
+  {
+    id: 'adguard-base',
+    name: 'AdGuard Base',
+    description: 'AdGuard general ad filter',
+    url: 'https://filters.adtidy.org/extension/ublock/filters/2.txt'
+  },
+  {
+    id: 'adguard-tracking',
+    name: 'AdGuard Tracking Protection',
+    description: 'AdGuard tracker filter',
+    url: 'https://filters.adtidy.org/extension/ublock/filters/3.txt'
+  },
+  {
+    id: 'adguard-annoyances',
+    name: 'AdGuard Annoyances',
+    description: 'Cookie notices, pop-ups and widgets',
+    url: 'https://filters.adtidy.org/extension/ublock/filters/14.txt'
+  }
+]
+
+export interface Settings {
+  theme: ThemeMode
+  homepage: string
+  searchEngine: string
+  startup: StartupMode
+  showBookmarksBar: boolean
+  askDownloadLocation: boolean
+  downloadPath: string
+  sendDoNotTrack: boolean
+  adblockEnabled: boolean
+  adblockLists: Record<string, boolean>
+  /** hostnames where ad blocking is switched off */
+  adblockAllowlist: string[]
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'system',
+  homepage: 'browser://newtab',
+  searchEngine: 'google',
+  startup: 'newtab',
+  showBookmarksBar: true,
+  askDownloadLocation: false,
+  downloadPath: '',
+  sendDoNotTrack: true,
+  adblockEnabled: true,
+  adblockLists: {
+    easylist: true,
+    easyprivacy: true,
+    'adguard-base': true,
+    'adguard-tracking': true,
+    'adguard-annoyances': false
+  },
+  adblockAllowlist: []
+}
+
+export interface Profile {
+  id: string
+  name: string
+  color: string
+}
+
+export type SecurityState = 'secure' | 'insecure' | 'internal' | 'none'
+
+export interface TabInfo {
+  id: number
+  title: string
+  /** URL shown in the address bar (internal pages are shown as browser://...) */
+  url: string
+  favicon?: string
+  loading: boolean
+  canGoBack: boolean
+  canGoForward: boolean
+  pinned: boolean
+  audible: boolean
+  muted: boolean
+  blocked: number
+  security: SecurityState
+}
+
+export interface WindowState {
+  tabs: TabInfo[]
+  activeId: number | null
+  profileId: string
+  profileName: string
+  profileColor: string
+  incognito: boolean
+  fullscreen: boolean
+  bookmarked: boolean
+  /** ad blocking is active for the current site */
+  adblockEnabled: boolean
+  adblockGlobal: boolean
+}
+
+export interface Bookmark {
+  id: string
+  type: 'bookmark' | 'folder'
+  title: string
+  url?: string
+  parentId: string | null
+  createdAt: number
+}
+
+export interface HistoryEntry {
+  id: string
+  url: string
+  title: string
+  visitedAt: number
+}
+
+export type DownloadState = 'progressing' | 'paused' | 'completed' | 'cancelled' | 'interrupted'
+
+export interface DownloadEntry {
+  id: string
+  url: string
+  filename: string
+  savePath: string
+  totalBytes: number
+  receivedBytes: number
+  state: DownloadState
+  startedAt: number
+}
+
+export interface Suggestion {
+  kind: 'search' | 'bookmark' | 'history' | 'url'
+  text: string
+  title?: string
+  url?: string
+}
+
+export interface PinStatus {
+  enabled: boolean
+  /** true until the user has either set a PIN or skipped the first-run setup */
+  needsSetup: boolean
+}
+
+export interface AdblockStatus {
+  enabled: boolean
+  ready: boolean
+  loading: boolean
+  totalBlocked: number
+  lastUpdated: number | null
+  error: string | null
+}
+
+export type DataKind = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'profiles' | 'adblock'
+
+export interface FindResult {
+  matches: number
+  active: number
+}
