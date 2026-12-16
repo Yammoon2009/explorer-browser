@@ -76,7 +76,8 @@ export async function download(): Promise<void> {
 
 export function install(): void {
   if (unsupportedReason() || status.state !== 'ready') return
-  autoUpdater.quitAndInstall(false, true)
+  // silent: no installer wizard (it keeps the existing per-user install); then relaunch the new version
+  autoUpdater.quitAndInstall(true, true)
 }
 
 /** (Re)starts or stops the background schedule according to the setting. Call after unlock and when it changes. */
