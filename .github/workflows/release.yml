@@ -45,9 +45,22 @@ jobs:
         if: steps.ver.outputs.release == 'false'
         run: npx electron-builder --win --publish never
 
-      # New version: build and publish the GitHub release (installer, blockmap, latest.yml).
-      - name: Build and publish release
+      # New version: create ONE draft release first (electron-builder's parallel uploads race to create it
+      # otherwise), upload everything to it, then publish it so latest.yml goes live only when complete.
+      - name: Create draft release
+        if: steps.ver.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "v${{ steps.ver.outputs.version }}" --draft --title "${{ steps.ver.outputs.version }}" --target "${{ github.sha }}" --notes "Automated release."
+
+      - name: Build and upload
         if: steps.ver.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx electron-builder --win --publish always
+
+      - name: Publish release
+        if: steps.ver.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "v${{ steps.ver.outputs.version }}" --draft=false --latest
