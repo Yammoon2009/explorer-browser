@@ -36,7 +36,7 @@ function pick(page: string): ReactElement {
 
 const root = document.getElementById('root')!
 if (!window.api) {
-  root.textContent = 'This page is only available inside Explorer.'
+  root.textContent = 'This page is only available inside Photos.'
 } else {
   createRoot(root).render(<StrictMode>{pick(window.api.page)}</StrictMode>)
 }

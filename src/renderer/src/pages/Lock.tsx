@@ -24,7 +24,7 @@ export function Lock(): ReactElement | null {
   pinRef.current = pin
 
   useEffect(() => {
-    document.title = 'Explorer'
+    document.title = 'Photos'
     void api.invoke('pin:status').then((s) => {
       setStatus(s)
       setStep(s.needsSetup ? 'create' : 'unlock')
@@ -137,8 +137,8 @@ export function Lock(): ReactElement | null {
     code: 'Save your recovery code'
   }
   const subs: Record<Step, string> = {
-    unlock: 'Explorer is locked. Enter your PIN to continue.',
-    create: `Protect Explorer with a ${MIN}–${MAX} digit PIN. It will be asked every time Explorer starts.`,
+    unlock: 'Photos is locked. Enter your PIN to continue.',
+    create: `Protect Photos with a ${MIN}–${MAX} digit PIN. It will be asked every time Photos starts.`,
     confirm: 'Enter the same PIN again to confirm.',
     recover: 'Enter your recovery code and choose a new PIN.',
     code: 'You will need this if you ever forget your PIN.'
@@ -240,7 +240,7 @@ export function Lock(): ReactElement | null {
         </form>
       )}
 
-      {step === 'code' && <RecoveryCodeView code={code} onDone={() => void api.invoke('pin:continue')} doneLabel="Open Explorer" />}
+      {step === 'code' && <RecoveryCodeView code={code} onDone={() => void api.invoke('pin:continue')} doneLabel="Open Photos" />}
     </div>
   )
 }

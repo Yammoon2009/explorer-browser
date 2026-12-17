@@ -231,7 +231,7 @@ export function Vault(): ReactElement {
               </div>
             )}
             <p style={{ color: 'var(--text-dim)', lineHeight: 1.5, marginTop: 16, fontSize: 12.5 }}>
-              {items.length} file{items.length === 1 ? '' : 's'} · {formatBytes(status.bytes)}. “Open” decrypts a temporary copy so another app can read it; that copy is wiped when Explorer closes. Your PIN or recovery code is the only way in, so if you lose both, the files cannot be recovered.{' '}
+              {items.length} file{items.length === 1 ? '' : 's'} · {formatBytes(status.bytes)}. “Open” decrypts a temporary copy so another app can read it; that copy is wiped when Photos closes. Your PIN or recovery code is the only way in, so if you lose both, the files cannot be recovered.{' '}
               <a href="#" onClick={(e) => (e.preventDefault(), setDialog('destroy'))}>
                 Delete the vault
               </a>

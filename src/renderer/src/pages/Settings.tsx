@@ -104,7 +104,7 @@ function General({ s, set }: SectionProps): ReactElement {
       </div>
       <h2>On startup</h2>
       <div className="card">
-        <Row label="When Explorer starts">
+        <Row label="When Photos starts">
           <select className="field" value={s.startup} onChange={(e) => set({ startup: e.target.value as SettingsT['startup'] })}>
             <option value="newtab">Open the New Tab page</option>
             <option value="homepage">Open the home page</option>
@@ -385,7 +385,7 @@ function Security({ toast }: { toast: (m: string) => void }): ReactElement {
     <>
       <h1>PIN lock</h1>
       <div className="card">
-        <Row label="Require a PIN to open Explorer" desc="You'll be asked for the PIN every time the app starts, before any tabs are shown.">
+        <Row label="Require a PIN to open Photos" desc="You'll be asked for the PIN every time the app starts, before any tabs are shown.">
           <span className={`badge ${status.enabled ? 'ok' : ''}`}>{status.enabled ? 'On' : 'Off'}</span>
           {status.enabled ? (
             <>
@@ -457,7 +457,7 @@ function updateLine(u: UpdateStatus): string {
     case 'downloading':
       return `Downloading version ${u.version}… ${u.percent ?? 0}%`
     case 'ready':
-      return `Version ${u.version} is ready. It installs the next time Explorer closes, or restart now.`
+      return `Version ${u.version} is ready. It installs the next time Photos closes, or restart now.`
     case 'error':
       return `Couldn’t check for updates${u.error ? `: ${u.error}` : '.'}`
     case 'unsupported':
@@ -475,7 +475,7 @@ function About({ s, set }: { s: SettingsT; set: (p: Partial<SettingsT>) => void 
       <h1>About</h1>
       <h2>Updates</h2>
       <div className="card">
-        <Row label={`Explorer ${upd.currentVersion}`} desc={updateLine(upd)}>
+        <Row label={`Photos ${upd.currentVersion}`} desc={updateLine(upd)}>
           {upd.state === 'available' && (
             <button className="btn primary" onClick={() => void api.invoke('updater:download')}>
               Download
@@ -497,12 +497,12 @@ function About({ s, set }: { s: SettingsT; set: (p: Partial<SettingsT>) => void 
             </button>
           )}
         </Row>
-        <Row label="Download updates automatically" desc="Off by default. When on, Explorer checks GitHub every few hours, downloads new versions in the background and installs them the next time you close it. Checking contacts github.com.">
+        <Row label="Download updates automatically" desc="Off by default. When on, Photos checks GitHub every few hours, downloads new versions in the background and installs them the next time you close it. Checking contacts github.com.">
           <Switch on={s.autoUpdate} disabled={upd.state === 'unsupported'} onChange={(v) => set({ autoUpdate: v })} />
         </Row>
       </div>
       <div className="card">
-        <Row label="Explorer" desc="A Chromium-based browser built with Electron, React and TypeScript." />
+        <Row label="Photos" desc="A Chromium-based browser built with Electron, React and TypeScript." />
         <Row label="Ad blocking" desc="Powered by the Ghostery adblocker engine with EasyList and AdGuard filter lists." />
         <Row label="Extensions" desc="Chrome Web Store extensions are not supported in this browser." />
       </div>

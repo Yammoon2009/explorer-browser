@@ -12,6 +12,8 @@ import { controllers, openBrowserWindow, themeColors } from './window'
 
 // Present ourselves as plain Chromium so sites don't treat us as an embedded app.
 app.userAgentFallback = app.userAgentFallback.replace(/\s(Electron|explorer)\/\S+/gi, '')
+// Keep the original data folder so existing profiles, PIN and vault survive the rename.
+app.setPath('userData', path.join(app.getPath('appData'), 'Explorer'))
 app.setAppUserModelId('com.explorer.app')
 
 let lockWindow: BrowserWindow | null = null
@@ -34,7 +36,7 @@ function showLockWindow(): void {
     show: false,
     center: true,
     backgroundColor: c.page,
-    title: 'Explorer',
+    title: 'Photos',
     icon: path.join(__dirname, '../../resources/icon.png'),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),

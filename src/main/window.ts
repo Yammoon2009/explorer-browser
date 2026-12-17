@@ -95,7 +95,7 @@ export class BrowserWindowController {
       minHeight: 380,
       show: false,
       backgroundColor: colors.strip,
-      title: ctx.incognito ? 'Explorer (Private)' : 'Explorer',
+      title: ctx.incognito ? 'Photos (Private)' : 'Photos',
       icon: path.join(__dirname, '../../resources/icon.png'),
       titleBarStyle: 'hidden',
       titleBarOverlay: { color: colors.strip, symbolColor: colors.symbol, height: TAB_STRIP_HEIGHT }
@@ -262,7 +262,7 @@ export class BrowserWindowController {
       if (this.win.isDestroyed() || this.chrome.webContents.isDestroyed()) return
       this.chrome.webContents.send('state', this.state())
       const active = this.activeTab()
-      if (active) this.win.setTitle(`${active.title || 'New Tab'} - Explorer`)
+      if (active) this.win.setTitle(`${active.title || 'New Tab'} - Photos`)
     }, 30)
   }
 

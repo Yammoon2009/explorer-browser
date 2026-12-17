@@ -41,7 +41,7 @@ export function NewTab(): ReactElement {
 
   return (
     <div className="ntp">
-      <h1>Explorer</h1>
+      <h1>Photos</h1>
       <input
         ref={ref}
         className="ntp-search"

@@ -1,6 +1,6 @@
 appId: com.explorer.app
-productName: Explorer
-copyright: Copyright © Explorer
+productName: Photos
+copyright: Copyright © Photos
 directories:
   output: dist
   buildResources: build
@@ -28,6 +28,6 @@ nsis:
   perMachine: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: Explorer
+  shortcutName: Photos
 portable:
   artifactName: ${productName}-Portable-${version}.${ext}
