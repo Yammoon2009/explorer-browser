@@ -31,6 +31,11 @@ function activate(key: Buffer): void {
 
 export const keyringActive = (): boolean => mk !== null
 
+/** A 32-byte key for one purpose, derived from the master key. Null until the PIN has unlocked the keyring. */
+export function deriveKey(label: string): Buffer | null {
+  return mk ? crypto.createHmac('sha256', mk).update(label).digest() : null
+}
+
 /** After a PIN was verified: unwrap the key (or, on first use after an upgrade, create one) and start encrypting. */
 export function unlockWithPin(pin: string): boolean {
   const stored = ring().data.pin

@@ -5,7 +5,11 @@ import type {
   DownloadEntry,
   FindResult,
   HistoryEntry,
+  PasswordsList,
+  PasswordsStatus,
   PinStatus,
+  PmAnswer,
+  PmPrompt,
   Profile,
   Settings,
   Suggestion,
@@ -96,6 +100,26 @@ export interface InvokeApi {
   'vault:remove': (id: string) => Promise<void>
   'vault:destroy': (pin: string) => Promise<{ ok: boolean; error?: string }>
 
+  // password manager
+  'pm:status': () => Promise<PasswordsStatus>
+  'pm:unlock': (pin: string) => Promise<{ ok: boolean; error?: string; locked?: number }>
+  'pm:lock': () => Promise<void>
+  'pm:list': () => Promise<PasswordsList>
+  'pm:reveal': (id: string) => Promise<string>
+  'pm:copy': (id: string) => Promise<void>
+  'pm:copyUsername': (id: string) => Promise<void>
+  'pm:add': (input: { url: string; username: string; password: string; name?: string; note?: string }) => Promise<void>
+  'pm:update': (id: string, patch: { url?: string; username?: string; password?: string; name?: string; note?: string }) => Promise<void>
+  'pm:remove': (id: string) => Promise<void>
+  'pm:generate': (opts?: { length?: number; symbols?: boolean; readable?: boolean }) => Promise<string>
+  'pm:import': () => Promise<{ added: number; skipped: number } | null>
+  'pm:export': () => Promise<boolean>
+  'pm:neverSave:remove': (site: string) => Promise<void>
+  'pm:passkey:remove': (id: string) => Promise<void>
+  'pm:audit': () => Promise<Record<string, ('weak' | 'reused')[]>>
+  'pm:prompt:current': () => Promise<PmPrompt | null>
+  'pm:prompt:respond': (id: string, answer: PmAnswer) => Promise<{ ok: boolean; error?: string; locked?: number }>
+
   // PIN
   'pin:status': () => Promise<PinStatus>
   'pin:set': (newPin: string, currentPin?: string) => Promise<{ ok: boolean; error?: string; recoveryCode?: string }>
@@ -116,6 +140,7 @@ export interface EventApi {
   'find-result': (r: FindResult) => void
   'focus-address': () => void
   'open-find': () => void
+  'pm:prompt': (p: PmPrompt | null) => void
 }
 
 export interface BrowserApi {

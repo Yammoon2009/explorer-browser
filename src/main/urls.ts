@@ -3,7 +3,7 @@ import path from 'path'
 import { SEARCH_ENGINES } from '../shared/types'
 import { isSameInternalPage } from '../shared/sameInternal'
 
-export const INTERNAL_PAGES = ['newtab', 'settings', 'bookmarks', 'history', 'downloads', 'vault', 'error'] as const
+export const INTERNAL_PAGES = ['newtab', 'settings', 'bookmarks', 'history', 'downloads', 'vault', 'passwords', 'error'] as const
 export type InternalPage = (typeof INTERNAL_PAGES)[number]
 
 /** URL of the bundled React UI (dev server or packaged index.html). Query selects the page. */

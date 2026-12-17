@@ -8,6 +8,7 @@ import { controllerForWebContents, controllers, openBrowserWindow, type BrowserW
 import { isInternalUrl } from './urls'
 import * as keyring from './keyring'
 import * as updater from './updater'
+import { forgetPasswordVaults, passwordsApi, passwordsTotal, registerPasswordWebIpc } from './passwords'
 import fs from 'fs'
 import {
   addFile,
@@ -68,6 +69,7 @@ function ctrlOf(c: Caller): BrowserWindowController {
 
 export function registerIpc(h: Hooks): void {
   hooks = h
+  registerPasswordWebIpc()
   // decrypted copies of vault files opened in other apps never outlive the app
   void cleanTemp()
   app.on('will-quit', cleanTempSync)
@@ -136,6 +138,24 @@ export function registerIpc(h: Hooks): void {
     'vault:export': 'window',
     'vault:remove': 'window',
     'vault:destroy': 'window',
+    'pm:status': 'window',
+    'pm:unlock': 'window',
+    'pm:lock': 'window',
+    'pm:list': 'window',
+    'pm:reveal': 'window',
+    'pm:copy': 'window',
+    'pm:copyUsername': 'window',
+    'pm:add': 'window',
+    'pm:update': 'window',
+    'pm:remove': 'window',
+    'pm:generate': 'window',
+    'pm:import': 'window',
+    'pm:export': 'window',
+    'pm:neverSave:remove': 'window',
+    'pm:passkey:remove': 'window',
+    'pm:audit': 'window',
+    'pm:prompt:current': 'chrome',
+    'pm:prompt:respond': 'chrome',
     'pin:status': 'window+lock',
     'pin:set': 'window+lock',
     'pin:disable': 'window',
@@ -302,6 +322,25 @@ export function registerIpc(h: Hooks): void {
       return { ok: true }
     },
 
+    'pm:status': (c) => passwordsApi.status(ctrlOf(c)),
+    'pm:unlock': (_c, pin) => passwordsApi.unlock(String(pin)),
+    'pm:lock': () => passwordsApi.lock(),
+    'pm:list': (c) => passwordsApi.list(ctrlOf(c)),
+    'pm:reveal': (c, id) => passwordsApi.reveal(ctrlOf(c), id),
+    'pm:copy': (c, id) => passwordsApi.copy(ctrlOf(c), id),
+    'pm:copyUsername': (c, id) => passwordsApi.copyUsername(ctrlOf(c), id),
+    'pm:add': (c, input) => passwordsApi.add(ctrlOf(c), input),
+    'pm:update': (c, id, patch) => passwordsApi.update(ctrlOf(c), id, patch),
+    'pm:remove': (c, id) => passwordsApi.remove(ctrlOf(c), id),
+    'pm:generate': (_c, opts) => passwordsApi.generate(opts),
+    'pm:import': (c) => passwordsApi.import(ctrlOf(c)),
+    'pm:export': (c) => passwordsApi.export(ctrlOf(c)),
+    'pm:neverSave:remove': (c, site) => passwordsApi.removeNeverSave(ctrlOf(c), site),
+    'pm:passkey:remove': (c, id) => passwordsApi.removePasskey(ctrlOf(c), id),
+    'pm:audit': (c) => passwordsApi.audit(ctrlOf(c)),
+    'pm:prompt:current': (c) => passwordsApi.currentPrompt(ctrlOf(c)),
+    'pm:prompt:respond': (c, id, answer) => passwordsApi.respond(ctrlOf(c), id, answer),
+
     'pin:status': () => pinStatus(),
     'pin:set': (c, newPin, currentPin) => {
       // from the lock screen a PIN may only be created during first-run setup
@@ -320,8 +359,10 @@ export function registerIpc(h: Hooks): void {
     },
     'pin:disable': async (_c, current) => {
       if (vaultExists() && vaultItemCount() > 0) return { ok: false, error: 'Your download vault still has files in it. Export or delete them first.' }
+      if (passwordsTotal() > 0) return { ok: false, error: 'Your saved passwords and passkeys are encrypted with the PIN. Export or delete them first.' }
       const r = disablePin(String(current))
       if (r.ok) {
+        forgetPasswordVaults()
         keyring.dropKeyring()
         if (vaultExists()) await destroyVault()
       }

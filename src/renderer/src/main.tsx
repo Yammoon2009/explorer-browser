@@ -9,6 +9,7 @@ import { Bookmarks } from './pages/Bookmarks'
 import { History } from './pages/History'
 import { Downloads } from './pages/Downloads'
 import { Vault } from './pages/Vault'
+import { Passwords } from './pages/Passwords'
 import { ErrorPage } from './pages/ErrorPage'
 
 function pick(page: string): ReactElement {
@@ -27,6 +28,8 @@ function pick(page: string): ReactElement {
       return <Downloads />
     case 'vault':
       return <Vault />
+    case 'passwords':
+      return <Passwords />
     case 'error':
       return <ErrorPage />
     default:

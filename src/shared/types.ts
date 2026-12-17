@@ -71,6 +71,12 @@ export interface Settings {
   adblockLists: Record<string, boolean>
   /** hostnames where ad blocking is switched off */
   adblockAllowlist: string[]
+  /** password manager: offer to save logins after signing in */
+  passwordsOffer: boolean
+  /** password manager: suggest saved logins on login forms */
+  passwordsAutofill: boolean
+  /** act as a passkey provider for sites that ask for one */
+  passkeysEnabled: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -91,7 +97,10 @@ export const DEFAULT_SETTINGS: Settings = {
     'adguard-tracking': true,
     'adguard-annoyances': false
   },
-  adblockAllowlist: []
+  adblockAllowlist: [],
+  passwordsOffer: true,
+  passwordsAutofill: true,
+  passkeysEnabled: true
 }
 
 export interface Profile {
@@ -213,9 +222,44 @@ export interface UpdateStatus {
   releasesUrl: string
 }
 
-export type DataKind = 'updater' | 'bookmarks' | 'history' | 'downloads' | 'settings' | 'profiles' | 'adblock' | 'vault'
+export type DataKind = 'updater' | 'bookmarks' | 'history' | 'downloads' | 'settings' | 'profiles' | 'adblock' | 'vault' | 'passwords'
 
 export interface FindResult {
   matches: number
   active: number
+}
+
+// ── password manager ──
+export type { LoginSummary, PasskeySummary } from '../core/passwords/types'
+import type { LoginSummary, PasskeySummary } from '../core/passwords/types'
+
+export interface PasswordsStatus {
+  /** the PIN lock is on, so the manager has a key to encrypt with */
+  available: boolean
+  /** the PIN was entered recently enough to view, copy or export secrets */
+  unlocked: boolean
+  /** private windows never use the manager */
+  incognito: boolean
+}
+
+export interface PasswordsList {
+  logins: LoginSummary[]
+  passkeys: PasskeySummary[]
+  neverSave: string[]
+}
+
+/** A question from the password manager, shown in the browser chrome. */
+export type PmPrompt =
+  | { id: string; kind: 'save' | 'update'; host: string; username: string }
+  | { id: string; kind: 'passkey-create'; host: string; rpName: string; userName: string; suggestions: string[]; needsPin: boolean }
+  | { id: string; kind: 'passkey-get'; host: string; accounts: { id: string; userName: string; displayName: string }[]; needsPin: boolean }
+
+export interface PmAnswer {
+  action: 'save' | 'never' | 'dismiss' | 'allow' | 'deny' | 'other'
+  /** passkey prompts: which account to sign in with */
+  accountId?: string
+  /** passkey creation: the account name to link the passkey with */
+  accountName?: string
+  /** passkey prompts when the PIN window has expired */
+  pin?: string
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { DEFAULT_SETTINGS, type AdblockStatus, type Bookmark, type DownloadEntry, type FindResult, type Settings, type Suggestion, type TabInfo, type UpdateStatus, type WindowState } from '@shared/types'
+import { PmPasskeyCard, PmSaveCard, usePmPrompt } from '../components/PmPrompt'
 import { Icon, type IconName } from '../components/Icons'
 import { Tile } from '../components/Tile'
 import { api, tileColor, useData } from '../hooks'
@@ -54,7 +55,8 @@ export function Chrome(): ReactElement {
     return () => ro.disconnect()
   }, [])
 
-  const expanded = popup !== null || suggestOpen
+  const pm = usePmPrompt()
+  const expanded = popup !== null || suggestOpen || pm.open
   useEffect(() => {
     void api.invoke('chrome:setExpanded', expanded)
   }, [expanded])
@@ -131,7 +133,18 @@ export function Chrome(): ReactElement {
         {findOpen && <FindBar onClose={() => setFindOpen(false)} />}
       </div>
 
-      {expanded && <div className="overlay" onMouseDown={closeAll} />}
+      {expanded && (
+        <div
+          className="overlay"
+          onMouseDown={() => {
+            closeAll()
+            // clicking the page behind a save offer just puts it away
+            if (pm.p && !pm.isPasskey) void pm.answer({ action: 'dismiss' })
+          }}
+        />
+      )}
+      <PmSaveCard pm={pm} />
+      <PmPasskeyCard pm={pm} />
       {popup?.kind === 'menu' && <MainMenu state={state} settings={settings} onClose={closeAll} onFind={() => setFindOpen(true)} />}
       {popup?.kind === 'profile' && <ProfileMenu state={state} onClose={closeAll} />}
       {popup?.kind === 'shield' && <ShieldPopup state={state} tab={active} onClose={closeAll} />}
@@ -540,6 +553,7 @@ function MainMenu({ state, settings, onClose, onFind }: { state: WindowState; se
       />
       <Item icon="clock" label="History" hint="Ctrl+H" onClick={open('history')} />
       <Item icon="download" label="Downloads" hint="Ctrl+J" onClick={open('downloads')} />
+      <Item icon="key" label="Passwords" onClick={open('passwords')} />
       <Item icon="lock" label="Vault" onClick={open('vault')} />
       <div className="menu-sep" />
       <div className="zoom-row">

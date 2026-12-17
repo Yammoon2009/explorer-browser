@@ -13,7 +13,9 @@ import { controllers, openBrowserWindow, themeColors } from './window'
 // Present ourselves as plain Chromium so sites don't treat us as an embedded app.
 app.userAgentFallback = app.userAgentFallback.replace(/\s(Electron|explorer)\/\S+/gi, '')
 // Keep the original data folder so existing profiles, PIN and vault survive the rename.
-app.setPath('userData', path.join(app.getPath('appData'), 'Explorer'))
+// (dev/test builds may point EXPLORER_USER_DATA at a scratch folder; a packaged build ignores it)
+const scratch = !app.isPackaged ? process.env['EXPLORER_USER_DATA'] : undefined
+app.setPath('userData', scratch || path.join(app.getPath('appData'), 'Explorer'))
 app.setAppUserModelId('com.explorer.app')
 
 let lockWindow: BrowserWindow | null = null

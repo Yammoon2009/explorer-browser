@@ -10,6 +10,7 @@ const SECTIONS: { id: string; label: string; icon: IconName }[] = [
   { id: 'privacy', label: 'Privacy & ad blocking', icon: 'shieldCheck' },
   { id: 'downloads', label: 'Downloads', icon: 'download' },
   { id: 'profiles', label: 'Profiles', icon: 'user' },
+  { id: 'passwords', label: 'Passwords', icon: 'key' },
   { id: 'security', label: 'PIN lock', icon: 'lock' },
   { id: 'about', label: 'About', icon: 'info' }
 ]
@@ -67,6 +68,7 @@ export function Settings(): ReactElement {
         {section === 'privacy' && <Privacy s={settings} set={set} toast={showToast} />}
         {section === 'downloads' && <Downloads s={settings} set={set} />}
         {section === 'profiles' && <Profiles toast={showToast} />}
+        {section === 'passwords' && <PasswordSettings s={settings} set={set} />}
         {section === 'security' && <Security toast={showToast} />}
         {section === 'about' && <About s={settings} set={set} />}
       </main>
@@ -330,6 +332,30 @@ function Profiles({ toast }: { toast: (m: string) => void }): ReactElement {
 }
 
 type PinDialog = null | 'set' | 'change' | 'disable' | 'newcode'
+
+function PasswordSettings({ s, set }: SectionProps): ReactElement {
+  return (
+    <>
+      <h1>Passwords</h1>
+      <div className="card">
+        <Row label="Offer to save passwords" desc="After you sign in to a site, ask whether to keep the login.">
+          <Switch on={s.passwordsOffer} onChange={(v) => set({ passwordsOffer: v })} />
+        </Row>
+        <Row label="Suggest saved logins" desc="Show your saved accounts under the username and password fields. Nothing is filled until you click one.">
+          <Switch on={s.passwordsAutofill} onChange={(v) => set({ passwordsAutofill: v })} />
+        </Row>
+        <Row label="Use passkeys" desc="Let sites create and use passkeys stored in this browser. Using one asks for your PIN.">
+          <Switch on={s.passkeysEnabled} onChange={(v) => set({ passkeysEnabled: v })} />
+        </Row>
+        <Row label="Manage saved passwords and passkeys">
+          <button className="btn" onClick={() => void api.invoke('tabs:new', 'browser://passwords')}>
+            Open
+          </button>
+        </Row>
+      </div>
+    </>
+  )
+}
 
 function Security({ toast }: { toast: (m: string) => void }): ReactElement {
   const [status, setStatus] = useState<PinStatus>({ enabled: false, needsSetup: false, hasRecovery: false })

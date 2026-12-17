@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { BrowserApi } from '../shared/api'
 import { isSameInternalPage } from '../shared/sameInternal'
+import { initWebPage } from './web'
 
 // The main process passes the URL of our bundled UI. The API is only exposed to
 // pages served from there; main re-validates the sender on every call anyway.
@@ -23,4 +24,7 @@ if (isInternal()) {
     page: new URL(location.href).searchParams.get('page') ?? 'newtab'
   }
   contextBridge.exposeInMainWorld('api', api)
+} else if (location.protocol === 'https:' || location.protocol === 'http:') {
+  // ordinary websites get the password manager (autofill, save prompts, passkeys), nothing else
+  initWebPage()
 }
