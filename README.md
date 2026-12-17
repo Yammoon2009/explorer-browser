@@ -2,9 +2,9 @@
 
 A modern Chromium-based browser built with Electron, React and TypeScript.
 
-> **Demo project.** This is a personal exploration project. The app name and icon are placeholders chosen at random
-> for the demo. The icon is not original artwork, and this project is not affiliated with, endorsed by or
-> connected to any company or product that uses a similar name or icon.
+> **Demo project.** This is a personal exploration project, not a commercial product. The app name and icon are
+> used for demonstration only. The icon is not original artwork, and this project is not affiliated with, endorsed
+> by or connected to any company or product that uses a similar name or icon.
 
 ## Development
 
