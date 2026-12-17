@@ -96,7 +96,7 @@ export class BrowserWindowController {
       show: false,
       backgroundColor: colors.strip,
       title: ctx.incognito ? 'Photos (Private)' : 'Photos',
-      icon: path.join(__dirname, '../../resources/icon.png'),
+      icon: path.join(__dirname, '../../resources/icon.ico'),
       titleBarStyle: 'hidden',
       titleBarOverlay: { color: colors.strip, symbolColor: colors.symbol, height: TAB_STRIP_HEIGHT }
     })

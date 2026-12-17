@@ -37,7 +37,7 @@ function showLockWindow(): void {
     center: true,
     backgroundColor: c.page,
     title: 'Photos',
-    icon: path.join(__dirname, '../../resources/icon.png'),
+    icon: path.join(__dirname, '../../resources/icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       additionalArguments: [`--internal-base=${internalBase}`],
